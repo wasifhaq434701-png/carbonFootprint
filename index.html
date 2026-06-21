@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EcoTrack | Carbon Footprint Awareness</title>
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS (Play CDN) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Outfit', 'sans-serif'],
+                    },
+                    colors: {
+                        navy: '#0B132B',
+                        neoncyan: '#00F0FF',
+                        emeraldn: '#00FF87',
+                        cardbg: 'rgba(255, 255, 255, 0.04)',
+                        cardborder: 'rgba(255, 255, 255, 0.08)'
+                    },
+                    backgroundImage: {
+                        'primary-gradient': 'linear-gradient(135deg, #00F0FF 0%, #00FF87 100%)',
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        body {
+            background-color: #0B132B;
+            color: #ffffff;
+            background: radial-gradient(circle at top left, #1c2e63 0%, #0B132B 40%),
+                        radial-gradient(circle at bottom right, #0a1f3d 0%, #0B132B 40%);
+            background-attachment: fixed;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Glassmorphism Classes */
+        .glass-panel {
+            background: var(--tw-colors-cardbg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--tw-colors-cardborder);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.2);
+            border-radius: 1.5rem;
+        }
+
+        /* Animations */
+        .step-container {
+            display: none;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity 0.4s ease, transform 0.4s ease;
+        }
+
+        .step-container.active {
+            display: block;
+        }
+
+        .step-container.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* Custom Input Range */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 24px;
+            width: 24px;
+            border-radius: 50%;
+            background: #00F0FF;
+            cursor: pointer;
+            margin-top: -10px;
+            box-shadow: 0 0 15px rgba(0, 240, 255, 0.5);
+            transition: transform 0.1s;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+        }
+
+        /* Custom Select */
+        select {
+            appearance: none;
+            background-image: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%2300F0FF%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%226%209%2012%2015%2018%209%22%3E%3C%2Fpolyline%3E%3C%2Fsvg%3E");
+            background-repeat: no-repeat;
+            background-position: right 1rem center;
+            background-size: 1.2em;
+        }
+        select option {
+            background-color: #0B132B;
+            color: white;
+        }
+
+        /* Buttons */
+        .btn-primary {
+            background: linear-gradient(135deg, #00F0FF 0%, #00FF87 100%);
+            color: #0B132B;
+            transition: all 0.3s ease;
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(0, 240, 255, 0.3);
+        }
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: white;
+            transition: all 0.3s ease;
+        }
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+
+        /* Text Gradients */
+        .text-gradient {
+            background: linear-gradient(135deg, #00F0FF 0%, #00FF87 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+    <!-- Navigation -->
+    <nav class="p-6 flex justify-between items-center z-10 relative">
+        <div class="flex items-center gap-2 cursor-pointer" onclick="goToStep(0)">
+            <i data-lucide="leaf" class="text-neoncyan w-8 h-8"></i>
+            <span class="text-2xl font-bold tracking-wide">Eco<span class="text-gradient">Track</span></span>
+        </div>
+        <div>
+            <button onclick="checkSavedScore()" id="navPastScoreBtn" class="hidden text-sm text-gray-300 hover:text-neoncyan transition-colors">View Last Score</button>
+        </div>
+    </nav>
+
+    <!-- Main Content Area -->
+    <main class="flex-grow flex items-center justify-center p-4 relative z-10">
+        <div class="w-full max-w-3xl glass-panel p-8 md:p-12 relative overflow-hidden">
+            
+            <!-- Step 0: Landing / Home -->
+            <div id="step-0" class="step-container active visible text-center">
+                <div class="inline-block p-4 rounded-full bg-neoncyan/10 mb-6">
+                    <i data-lucide="globe-2" class="w-16 h-16 text-neoncyan"></i>
+                </div>
+                <h1 class="text-4xl md:text-6xl font-bold mb-6">Discover Your <br/><span class="text-gradient">Carbon Footprint</span></h1>
+                <p class="text-gray-300 text-lg md:text-xl mb-10 max-w-xl mx-auto">
+                    Take our 3-step assessment to understand your environmental impact and receive actionable insights to live more sustainably.
+                </p>
+                <button onclick="goToStep(1)" class="btn-primary font-bold text-lg py-4 px-10 rounded-full inline-flex items-center gap-3">
+                    Calculate My Footprint <i data-lucide="arrow-right" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Step 1: Transport -->
+            <div id="step-1" class="step-container">
+                <div class="flex items-center gap-3 mb-8">
+                    <div class="w-12 h-12 rounded-full bg-neoncyan/20 flex items-center justify-center">
+                        <i data-lucide="car" class="text-neoncyan w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <p class="text-neoncyan font-semibold text-sm tracking-widest uppercase">Step 1 of 3</p>
+                        <h2 class="text-3xl font-bold">Transportation</h2>
+                    </div>
+                </div>
+                
+                <div class="space-y-8">
+                    <div>
+                        <label class="block text-xl mb-4">How many miles do you drive per week?</label>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-gray-400">0</span>
+                            <span id="transportVal" class="text-3xl font-bold text-gradient">50</span>
+                            <span class="text-gray-400">500+</span>
+                        </div>
+                        <input type="range" id="transportInput" min="0" max="500" value="50" oninput="updateRangeVal('transportVal', this.value)">
+                        <p class="text-sm text-gray-400 mt-4"><i data-lucide="info" class="w-4 h-4 inline mr-1"></i>Includes personal cars and rideshares. Excludes public transit.</p>
+                    </div>
+                </div>
+
+                <div class="flex justify-between mt-12 pt-6 border-t border-white/10">
+                    <button onclick="goToStep(0)" class="btn-secondary font-semibold py-3 px-8 rounded-full">Back</button>
+                    <button onclick="goToStep(2)" class="btn-primary font-semibold py-3 px-8 rounded-full flex items-center gap-2">Next <i data-lucide="arrow-right" class="w-4 h-4"></i></button>
+                </div>
+            </div>
+
+            <!-- Step 2: Diet -->
+            <div id="step-2" class="step-container">
+                <div class="flex items-center gap-3 mb-8">
+                    <div class="w-12 h-12 rounded-full bg-emeraldn/20 flex items-center justify-center">
+                        <i data-lucide="utensils" class="text-emeraldn w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <p class="text-emeraldn font-semibold text-sm tracking-widest uppercase">Step 2 of 3</p>
+                        <h2 class="text-3xl font-bold">Diet & Food</h2>
+                    </div>
+                </div>
+                
+                <div class="space-y-8">
+                    <div>
+                        <label class="block text-xl mb-4">How frequently do you consume meat?</label>
+                        <div class="relative">
+                            <select id="dietInput" class="w-full bg-white/5 border border-white/10 rounded-xl py-4 px-6 text-lg focus:outline-none focus:border-neoncyan transition-colors cursor-pointer">
+                                <option value="daily">Daily (Meat in most meals)</option>
+                                <option value="weekly" selected>A few times a week</option>
+                                <option value="rarely">Rarely (Mostly plant-based/pescatarian)</option>
+                                <option value="vegetarian">Vegetarian</option>
+                                <option value="vegan">Vegan</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex justify-between mt-12 pt-6 border-t border-white/10">
+                    <button onclick="goToStep(1)" class="btn-secondary font-semibold py-3 px-8 rounded-full">Back</button>
+                    <button onclick="goToStep(3)" class="btn-primary font-semibold py-3 px-8 rounded-full flex items-center gap-2">Next <i data-lucide="arrow-right" class="w-4 h-4"></i></button>
+                </div>
+            </div>
+
+            <!-- Step 3: Energy -->
+            <div id="step-3" class="step-container">
+                <div class="flex items-center gap-3 mb-8">
+                    <div class="w-12 h-12 rounded-full bg-yellow-400/20 flex items-center justify-center">
+                        <i data-lucide="zap" class="text-yellow-400 w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <p class="text-yellow-400 font-semibold text-sm tracking-widest uppercase">Step 3 of 3</p>
+                        <h2 class="text-3xl font-bold">Home Energy</h2>
+                    </div>
+                </div>
+                
+                <div class="space-y-8">
+                    <div>
+                        <label class="block text-xl mb-4">Daily hours of high-energy appliance usage? (AC, Heater, Heavy machinery)</label>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-gray-400">0</span>
+                            <span id="energyVal" class="text-3xl font-bold text-gradient">4</span>
+                            <span class="text-gray-400">24</span>
+                        </div>
+                        <input type="range" id="energyInput" min="0" max="24" value="4" oninput="updateRangeVal('energyVal', this.value)">
+                    </div>
+                </div>
+
+                <div class="flex justify-between mt-12 pt-6 border-t border-white/10">
+                    <button onclick="goToStep(2)" class="btn-secondary font-semibold py-3 px-8 rounded-full">Back</button>
+                    <button onclick="calculateResults()" class="btn-primary font-semibold py-3 px-8 rounded-full flex items-center gap-2">See Results <i data-lucide="sparkles" class="w-4 h-4"></i></button>
+                </div>
+            </div>
+
+            <!-- Step 4: Dashboard / Results -->
+            <div id="step-dashboard" class="step-container">
+                <div class="text-center mb-10">
+                    <h2 class="text-4xl font-bold mb-2">Your Carbon Footprint</h2>
+                    <p class="text-gray-300">Estimated weekly emissions based on your lifestyle.</p>
+                </div>
+
+                <div class="flex flex-col md:flex-row gap-8 mb-10">
+                    <!-- Score Card -->
+                    <div class="flex-1 bg-white/5 border border-white/10 rounded-2xl p-6 flex flex-col justify-center items-center text-center">
+                        <p class="text-sm text-gray-400 uppercase tracking-widest mb-2">Weekly Total</p>
+                        <div class="flex items-baseline gap-2 mb-2">
+                            <span id="totalScore" class="text-6xl font-black text-gradient">0</span>
+                            <span class="text-xl text-gray-400 font-medium">kg CO₂</span>
+                        </div>
+                        <p id="scoreMessage" class="text-sm text-emeraldn mt-2 font-medium">Calculating...</p>
+                    </div>
+
+                    <!-- Chart Card -->
+                    <div class="flex-[2] bg-white/5 border border-white/10 rounded-2xl p-6 relative">
+                        <canvas id="scoreChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Insights Engine -->
+                <div class="mt-8">
+                    <div class="flex items-center gap-2 mb-4">
+                        <i data-lucide="lightbulb" class="text-yellow-400 w-5 h-5"></i>
+                        <h3 class="text-xl font-bold">Actionable Insights</h3>
+                    </div>
+                    <div id="insightsContainer" class="space-y-3">
+                        <!-- Tips injected via JS -->
+                    </div>
+                </div>
+
+                <div class="text-center mt-12">
+                    <button onclick="goToStep(0)" class="btn-secondary text-sm font-semibold py-2 px-6 rounded-full inline-flex items-center gap-2">
+                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Recalculate
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <footer class="p-6 text-center text-gray-500 text-sm relative z-10">
+        <p>Built with Vanilla JS & Tailwind CSS. Data stays locally on your device.</p>
+    </footer>
+
+    <!-- Core App Logic -->
+    <script>
+        // Initialize Icons
+        lucide.createIcons();
+
+        // Constants & Factors (Weekly scale)
+        const EMISSION_FACTORS = {
+            transport: 0.4, // kg CO2 per mile
+            diet: {
+                daily: 25,
+                weekly: 15,
+                rarely: 8,
+                vegetarian: 5,
+                vegan: 3
+            },
+            energy: 3.5 // kg CO2 per hour of AC usage per week (approx 0.5kg/hr * 7 days)
+        };
+
+        const BASELINES = {
+            target: 100, // Global Sustainable Target
+            average: 300 // Average US Citizen Baseline
+        };
+
+        let currentStep = 0;
+        let chartInstance = null;
+
+        // On Load
+        document.addEventListener('DOMContentLoaded', () => {
+            if (localStorage.getItem('ecoTrackScore')) {
+                document.getElementById('navPastScoreBtn').classList.remove('hidden');
+            }
+        });
+
+        // UI Helpers
+        function updateRangeVal(elementId, val) {
+            document.getElementById(elementId).innerText = val;
+        }
+
+        // Navigation Engine
+        function goToStep(stepIndex) {
+            const currentElement = document.querySelector('.step-container.active');
+            
+            if (currentElement) {
+                // Fade out
+                currentElement.classList.remove('visible');
+                
+                setTimeout(() => {
+                    currentElement.classList.remove('active');
+                    
+                    // Show next
+                    const nextElement = document.getElementById(stepIndex === 4 ? 'step-dashboard' : `step-${stepIndex}`);
+                    nextElement.classList.add('active');
+                    
+                    // Trigger reflow
+                    void nextElement.offsetWidth;
+                    
+                    // Fade in
+                    nextElement.classList.add('visible');
+                    currentStep = stepIndex;
+                }, 400); // Matches CSS transition duration
+            } else {
+                // Direct jump (e.g. on load)
+                const nextElement = document.getElementById(`step-${stepIndex}`);
+                nextElement.classList.add('active');
+                setTimeout(() => nextElement.classList.add('visible'), 50);
+            }
+        }
+
+        // Core Calculation Engine
+        function calculateResults() {
+            // 1. Gather Data
+            const transportMiles = parseInt(document.getElementById('transportInput').value);
+            const dietChoice = document.getElementById('dietInput').value;
+            const energyHours = parseInt(document.getElementById('energyInput').value);
+
+            // 2. Calculate Sub-scores
+            const scores = {
+                transport: transportMiles * EMISSION_FACTORS.transport,
+                diet: EMISSION_FACTORS.diet[dietChoice],
+                energy: energyHours * EMISSION_FACTORS.energy
+            };
+            
+            scores.total = Math.round(scores.transport + scores.diet + scores.energy);
+
+            // 3. Persist
+            localStorage.setItem('ecoTrackScore', JSON.stringify(scores));
+            document.getElementById('navPastScoreBtn').classList.remove('hidden');
+
+            // 4. Update Dashboard UI
+            renderDashboard(scores);
+
+            // 5. Navigate to Dashboard
+            goToStep(4);
+        }
+
+        function checkSavedScore() {
+            const saved = localStorage.getItem('ecoTrackScore');
+            if (saved) {
+                renderDashboard(JSON.parse(saved));
+                goToStep(4);
+            }
+        }
+
+        // Render Logic
+        function renderDashboard(scores) {
+            // Animate Counter
+            animateValue('totalScore', 0, scores.total, 1500);
+
+            // Set Message
+            const msgEl = document.getElementById('scoreMessage');
+            if (scores.total <= BASELINES.target) {
+                msgEl.innerText = "Excellent! You are below the sustainable target.";
+                msgEl.className = "text-sm mt-2 font-medium text-emeraldn";
+            } else if (scores.total <= BASELINES.average) {
+                msgEl.innerText = "Good job! You are below average, but there's room to grow.";
+                msgEl.className = "text-sm mt-2 font-medium text-yellow-400";
+            } else {
+                msgEl.innerText = "Your footprint is above average. Check out the insights below.";
+                msgEl.className = "text-sm mt-2 font-medium text-red-400";
+            }
+
+            // Render Chart
+            renderChart(scores.total);
+
+            // Generate Insights
+            generateInsights(scores);
+        }
+
+        // Animated Number Counter
+        function animateValue(id, start, end, duration) {
+            const obj = document.getElementById(id);
+            let startTimestamp = null;
+            const step = (timestamp) => {
+                if (!startTimestamp) startTimestamp = timestamp;
+                const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+                // Easing out cubic
+                const easeOut = 1 - Math.pow(1 - progress, 3);
+                obj.innerHTML = Math.floor(easeOut * (end - start) + start);
+                if (progress < 1) {
+                    window.requestAnimationFrame(step);
+                }
+            };
+            window.requestAnimationFrame(step);
+        }
+
+        // Chart.js Setup
+        function renderChart(userTotal) {
+            const ctx = document.getElementById('scoreChart').getContext('2d');
+            
+            if (chartInstance) {
+                chartInstance.destroy();
+            }
+
+            // Chart color logic
+            const userColor = userTotal <= BASELINES.target ? '#00FF87' : (userTotal <= BASELINES.average ? '#00F0FF' : '#FF6384');
+
+            Chart.defaults.color = '#9ca3af';
+            Chart.defaults.font.family = 'Outfit';
+
+            chartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Your Score', 'Global Target', 'US Average'],
+                    datasets: [{
+                        data: [userTotal, BASELINES.target, BASELINES.average],
+                        backgroundColor: [
+                            userColor + '80', // 50% opacity
+                            'rgba(0, 255, 135, 0.5)',
+                            'rgba(255, 255, 255, 0.2)'
+                        ],
+                        borderColor: [
+                            userColor,
+                            '#00FF87',
+                            '#ffffff'
+                        ],
+                        borderWidth: 2,
+                        borderRadius: 6,
+                        barThickness: 24
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: 'rgba(11, 19, 43, 0.9)',
+                            titleFont: { size: 14, family: 'Outfit' },
+                            bodyFont: { size: 14, family: 'Outfit' },
+                            padding: 12,
+                            borderColor: 'rgba(255,255,255,0.1)',
+                            borderWidth: 1,
+                            callbacks: {
+                                label: (ctx) => `${ctx.raw} kg CO₂/week`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { 
+                            beginAtZero: true,
+                            grid: { color: 'rgba(255,255,255,0.05)', drawBorder: false },
+                        },
+                        y: {
+                            grid: { display: false, drawBorder: false },
+                            ticks: { font: { weight: '600', size: 13 } }
+                        }
+                    },
+                    animation: {
+                        duration: 2000,
+                        easing: 'easeOutQuart'
+                    }
+                }
+            });
+        }
+
+        // Dynamic Insights Engine
+        function generateInsights(scores) {
+            const container = document.getElementById('insightsContainer');
+            container.innerHTML = ''; // clear previous
+
+            const maxCategory = Object.keys(scores).reduce((a, b) => b !== 'total' && scores[b] > scores[a] ? b : a, 'transport');
+            
+            const tipDatabase = {
+                transport: [
+                    { icon: 'bus', text: "Consider replacing 20% of your weekly drives with public transit, carpooling, or biking." },
+                    { icon: 'gauge', text: "Drive smoothly: rapid acceleration and braking can lower gas mileage by 15% to 30%." },
+                    { icon: 'wrench', text: "Keep tires properly inflated to improve your fuel economy by up to 3%." }
+                ],
+                diet: [
+                    { icon: 'carrot', text: "Try participating in 'Meatless Mondays' to easily lower your dietary impact without major lifestyle changes." },
+                    { icon: 'shopping-bag', text: "Buy local produce when possible to reduce transportation emissions associated with your food." },
+                    { icon: 'bird', text: "Replacing beef with chicken or plant-based alternatives reduces your dietary emissions drastically." }
+                ],
+                energy: [
+                    { icon: 'thermometer-sun', text: "Raise your AC thermostat by 2 degrees in summer to save roughly 10% on cooling energy." },
+                    { icon: 'power-off', text: "Unplug phantom appliances (TVs, microwaves) when not in use." },
+                    { icon: 'lightbulb', text: "Switch out traditional lightbulbs for LEDs, which use up to 90% less energy." }
+                ]
+            };
+
+            const tips = tipDatabase[maxCategory];
+
+            let introText = "";
+            if(maxCategory === 'transport') introText = "Transportation is currently your largest emission source.";
+            if(maxCategory === 'diet') introText = "Your diet makes up the largest portion of your footprint.";
+            if(maxCategory === 'energy') introText = "Home energy usage is your biggest emission contributor.";
+
+            // Add intro
+            const introEl = document.createElement('p');
+            introEl.className = "text-gray-300 mb-4 text-sm font-medium";
+            introEl.innerText = introText;
+            container.appendChild(introEl);
+
+            // Add tips
+            tips.forEach((tip, idx) => {
+                const delay = idx * 150;
+                const el = document.createElement('div');
+                el.className = `flex items-start gap-4 bg-black/20 p-4 rounded-xl border border-white/5 opacity-0 translate-y-4 transition-all duration-500 ease-out`;
+                el.style.transitionDelay = `${delay}ms`;
+                
+                el.innerHTML = `
+                    <div class="mt-1 p-2 bg-white/5 rounded-lg text-${maxCategory === 'transport' ? 'neoncyan' : (maxCategory === 'diet' ? 'emeraldn' : 'yellow-400')}">
+                        <i data-lucide="${tip.icon}" class="w-5 h-5"></i>
+                    </div>
+                    <p class="text-sm text-gray-200 leading-relaxed">${tip.text}</p>
+                `;
+                container.appendChild(el);
+
+                // Trigger animation after render
+                setTimeout(() => {
+                    el.classList.remove('opacity-0', 'translate-y-4');
+                }, 50);
+            });
+
+            // Re-render icons for dynamic content
+            lucide.createIcons();
+        }
+    </script>
+</body>
+</html>
